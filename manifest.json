@@ -1,0 +1,19 @@
+{
+    "name": "Astral Tarot - 星界塔罗",
+    "short_name": "星界塔罗",
+    "description": "神秘塔罗牌占卜应用 - 78张韦特塔罗牌解读",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#0a0a0f",
+    "theme_color": "#0a0a0f",
+    "orientation": "portrait-primary",
+    "categories": ["entertainment", "lifestyle"],
+    "icons": [
+        {
+            "src": "icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

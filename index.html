@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0a0f">
+    <title>Astral Tarot - 星界塔罗</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Serif+SC:wght@400;600&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Noto Serif SC', serif;
+            background: #0a0a0f;
+            min-height: 100vh;
+            color: #e8d5b7;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 全屏遮罩 - 占卜动画 */
+        .divination-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .divination-overlay.active {
+            display: flex;
+        }
+
+        /* 魔法阵 */
+        .magic-circle {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 60px;
+        }
+
+        .magic-circle > svg:first-of-type {
+            width: 100%;
+            height: 100%;
+            animation: magicRotate 8s linear infinite;
+        }
+
+        .magic-circle > svg:last-of-type {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            animation: magicRotateReverse 12s linear infinite;
+        }
+
+        @keyframes magicRotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes magicRotateReverse {
+            from { transform: rotate(360deg); }
+            to { transform: rotate(0deg); }
+        }
+
+        /* 句子展示区 */
+        .mantra-container {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            right: 0;
+            padding: 20px 30px;
+            text-align: center;
+        }
+
+        .mantra-text {
+            font-size: 1.1rem;
+            color: #ffd700;
+            line-height: 1.8;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+            font-family: 'Noto Serif SC', serif;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 15px 20px;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.8), 0 0 20px rgba(255, 215, 0, 0.4);
+        }
+
+        .mantra-text.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .mantra-text .chinese {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 1.15rem;
+        }
+
+        .mantra-text .english {
+            display: block;
+            font-size: 0.9rem;
+            color: #9370db;
+            font-style: italic;
+        }
+
+        /* 取消按钮 */
+        .cancel-divination {
+            position: absolute;
+            bottom: 30px;
+            padding: 10px 25px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #888;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .cancel-divination:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+        }
+
+        /* 星空背景 */
+        .starry-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+        }
+
+        .star {
+            position: absolute;
+            background: #fff;
+            border-radius: 50%;
+            animation: twinkle 2s ease-in-out infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.3); box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
+        }
+
+        .shooting-star {
+            position: absolute;
+            width: 150px;
+            height: 2px;
+            background: linear-gradient(45deg, rgba(255, 215, 0, 0.8), transparent);
+            border-radius: 50%;
+            animation: shoot 6s ease-in-out infinite;
+            opacity: 0;
+        }
+
+        @keyframes shoot {
+            0% { transform: translate(0, 0) rotate(-45deg); opacity: 0; }
+            8% { opacity: 1; }
+            100% { transform: translate(-600px, 600px) rotate(-45deg); opacity: 0; }
+        }
+
+        /* 迷雾效果 */
+        .mist {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background:
+                radial-gradient(ellipse at 20% 80%, rgba(138, 43, 226, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(75, 0, 130, 0.1) 0%, transparent 50%);
+        }
+
+        .ambient-light {
+            position: fixed;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            filter: blur(60px);
+            opacity: 0.3;
+        }
+
+        .ambient-light.candle {
+            background: radial-gradient(circle, rgba(255, 200, 100, 0.4) 0%, transparent 70%);
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .ambient-light.magic {
+            background: radial-gradient(circle, rgba(138, 43, 226, 0.3) 0%, transparent 70%);
+            bottom: 20%;
+            right: 5%;
+        }
+
+        .container {
+            padding: 20px 15px;
+            padding-bottom: 100px;
+        }
+
+        /* 头部 */
+        header {
+            text-align: center;
+            padding: 30px 0 20px;
+        }
+
+        .logo {
+            font-family: 'Cinzel', serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ffd700, #ff8c00, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 4px;
+            margin-bottom: 5px;
+        }
+
+        .logo-sub {
+            font-family: 'Noto Serif SC', serif;
+            color: #9370db;
+            font-size: 0.85rem;
+            letter-spacing: 8px;
+            opacity: 0.8;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #ffd700, transparent);
+            max-width: 60px;
+        }
+
+        .divider .symbol {
+            color: #ffd700;
+            font-size: 1.2rem;
+        }
+
+        /* 控制面板 */
+        .controls {
+            background: rgba(20, 20, 30, 0.3);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(3px);
+            border: 1px solid rgba(255, 215, 0, 0.15);
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            color: #ffd700;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        label:not(.toggle-switch)::before {
+            content: '✦';
+            font-size: 0.6rem;
+        }
+
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.4);
+            color: #e8d5b7;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.15);
+        }
+
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23ffd700' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 35px;
+        }
+
+        select option {
+            background: #1a1a2e;
+            color: #e8d5b7;
+        }
+
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 14px 25px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-family: 'Cinzel', serif;
+            letter-spacing: 2px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn span {
+            width: 100%;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            color: #1a1a2e;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255, 215, 0, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 215, 0, 0.1);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            color: #ffd700;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255, 215, 0, 0.2);
+        }
+
+        .btn-secondary:active {
+            transform: scale(0.98);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 选项开关 */
+        .option-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.1);
+        }
+
+        .option-row:last-child {
+            border-bottom: none;
+        }
+
+        .option-label {
+            color: #e8d5b7;
+            font-size: 0.9rem;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 26px;
+            transition: 0.3s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 2px;
+            bottom: 2px;
+            background-color: #888;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: rgba(255, 215, 0, 0.2);
+            border-color: #ffd700;
+        }
+
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+            background-color: #ffd700;
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .loading-text {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 1rem;
+            margin-top: 15px;
+            letter-spacing: 3px;
+        }
+
+        /* 抽牌区域 */
+        .spreading-area {
+            position: relative;
+            width: 100%;
+            min-height: 250px;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px 10px;
+        }
+
+        .spreading-area.active {
+            display: flex;
+        }
+
+        /* 牌堆 */
+        .deck-stack {
+            position: relative;
+            width: 100px;
+            height: 150px;
+            margin: 0 auto 50px;
+        }
+
+        .deck-stack .card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #2d1f3d 50%, #1a1a2e 100%);
+            border-radius: 10px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .deck-stack .card::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 35px;
+            height: 35px;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            border: 2px solid rgba(255, 215, 0, 0.6);
+            background: rgba(255, 215, 0, 0.1);
+        }
+
+        .deck-stack .card::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 35px;
+            height: 35px;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            border: 1px solid rgba(147, 112, 219, 0.5);
+            animation: counter-rotate 3s linear infinite;
+        }
+
+        @keyframes counter-rotate {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to { transform: translate(-50%, -50%) rotate(-360deg); }
+        }
+
+        @keyframes deckFloat {
+            0%, 100% { transform: translateY(0) rotate(-2deg); }
+            25% { transform: translateY(-10px) rotate(2deg); }
+            50% { transform: translateY(0) rotate(-2deg); }
+            75% { transform: translateY(-10px) rotate(2deg); }
+        }
+
+        @keyframes deckGlow {
+            0%, 100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(255, 215, 0, 0.6), 0 0 60px rgba(147, 112, 219, 0.4); }
+        }
+
+        .deck-stack {
+            animation: deckFloat 3s ease-in-out infinite, deckGlow 2s ease-in-out infinite;
+        }
+
+        .deck-glow {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 215, 0, 0.15) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        /* 牌位 */
+        .card-row {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            width: 100%;
+            flex-wrap: wrap;
+            margin-bottom: 70px;
+        }
+
+        .card-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .card-slot {
+            position: relative;
+            width: 90px;
+            height: 135px;
+            perspective: 800px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .card-slot .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #2d1f3d 50%, #1a1a2e 100%);
+            border-radius: 10px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .card-slot .card-back::before {
+            content: '';
+            width: 35px;
+            height: 35px;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            border: 2px solid rgba(255, 205, 39, 0.9);
+            background: rgba(255, 215, 0, 0.2);
+        }
+
+        .card-slot:hover .card-back {
+            border-color: #ffd700;
+            box-shadow: 0 12px 30px rgba(255, 215, 0, 0.2);
+        }
+
+        .card-slot.drawing .card-back {
+            animation: drawCard 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        .card-slot.revealed .card-back {
+            opacity: 0;
+            transition: opacity 0.1s ease 0.5s;
+        }
+
+        @keyframes drawCard {
+            0% {
+                opacity: 0;
+                transform: translateY(-200px) translateX(50px) rotate(20deg) scale(0.3);
+                filter: blur(10px);
+            }
+            30% {
+                opacity: 0.5;
+                transform: translateY(-100px) translateX(-20px) rotate(-10deg) scale(0.6);
+                filter: blur(5px);
+            }
+            60% {
+                opacity: 0.8;
+                transform: translateY(-30px) translateX(10px) rotate(5deg) scale(0.9);
+                filter: blur(2px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) translateX(0) rotate(0deg) scale(1);
+                filter: blur(0);
+            }
+        }
+
+        .card-slot .card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 215, 0, 0.5);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5), 0 0 15px rgba(255, 215, 0, 0.2);
+            opacity: 0;
+        }
+
+        .card-slot.revealed .card {
+            opacity: 1;
+        }
+
+        .card-slot.revealed:not(.reversed) .card {
+            animation: flipCardNormal 0.6s ease forwards;
+        }
+
+        .card-slot.revealed.reversed .card {
+            animation: flipCardReversed 0.6s ease forwards;
+        }
+
+        @keyframes flipCardNormal {
+            0% { opacity: 0; transform: rotateY(90deg); }
+            100% { opacity: 1; transform: rotateY(0deg); }
+        }
+
+        @keyframes flipCardReversed {
+            0% { opacity: 0; transform: rotateY(90deg) rotate(180deg); }
+            100% { opacity: 1; transform: rotateY(0deg) rotate(180deg); }
+        }
+
+        .card-slot.revealed .card-back {
+            opacity: 0;
+            transition: opacity 0.3s ease 0.3s;
+        }
+
+        .slot-label {
+            position: absolute;
+            bottom: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-size: 0.7rem;
+            color: #9370db;
+            text-align: center;
+            min-width: 80px;
+            padding: 4px 8px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 6px;
+        }
+
+        .card-slot.revealed .slot-label {
+            color: #ffd700;
+        }
+
+        .spread-name {
+            width: 100%;
+            text-align: center;
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        /* 结果区域 */
+        .result {
+            background: rgba(20, 20, 30, 0.9);
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 215, 0, 0.15);
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: fadeInUp 0.5s ease;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-header {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .result-title {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+
+        .result-meta {
+            color: #888;
+            font-size: 0.75rem;
+        }
+
+        .result-info {
+            background: rgba(255, 215, 0, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .result-info p {
+            margin: 5px 0;
+            font-size: 0.85rem;
+        }
+
+        .result-info strong {
+            color: #ffd700;
+        }
+
+        .result-cards {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .result-cards-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            width: 100%;
+            margin-bottom: 40px;
+        }
+
+        .result-cards-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-card {
+            text-align: center;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.1);
+            min-width: 140px;
+        }
+
+        .result-card img {
+            width: 80px;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .result-card.reversed img {
+            transform: rotate(180deg);
+        }
+
+        .result-card-name {
+            font-size: 0.8rem;
+            color: #ffd700;
+            margin-bottom: 2px;
+        }
+
+        .result-card-name-cn {
+            font-size: 0.75rem;
+            color: #e8d5b7;
+            margin-bottom: 3px;
+        }
+
+        .result-card-position {
+            font-size: 0.7rem;
+            color: #9370db;
+            margin-bottom: 3px;
+        }
+
+        .result-card-pos {
+            font-size: 0.65rem;
+            color: #ffd700;
+            margin-bottom: 3px;
+        }
+
+        .interpretation h3 {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            margin-bottom: 15px;
+            font-size: 1rem;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        .interpretation .card-reading {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 3px solid #ffd700;
+        }
+
+        .interpretation .card-reading h4 {
+            color: #ffd700;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .interpretation .card-reading p {
+            color: #bbb;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            text-indent: 0;
+        }
+
+        .interpretation .summary {
+            text-align: center;
+            padding: 15px;
+            background: rgba(147, 112, 219, 0.1);
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+
+        .interpretation .summary p {
+            color: #9370db;
+            font-style: italic;
+            font-size: 0.85rem;
+            text-indent: 0;
+        }
+
+        /* 提示区 */
+        .tips {
+            background: rgba(147, 112, 219, 0.1);
+            border: 1px solid rgba(147, 112, 219, 0.2);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 25px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .tips h4 {
+            color: #9370db;
+            margin-bottom: 8px;
+            font-family: 'Cinzel', serif;
+            letter-spacing: 2px;
+        }
+
+        .tips p {
+            line-height: 1.6;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px 0 15px;
+            color: #555;
+            font-size: 0.75rem;
+        }
+
+        footer .symbol {
+            color: #ffd700;
+            margin-bottom: 8px;
+        }
+
+        /* 历史记录面板 */
+        .history-panel {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 85%;
+            max-width: 350px;
+            height: 100vh;
+            background: rgba(15, 15, 25, 0.98);
+            backdrop-filter: blur(15px);
+            border-left: 1px solid rgba(255, 215, 0, 0.2);
+            z-index: 1000;
+            transition: right 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-panel.open {
+            right: 0;
+        }
+
+        .history-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-header h3 {
+            font-family: 'Cinzel', serif;
+            color: #ffd700;
+            font-size: 1rem;
+            letter-spacing: 2px;
+        }
+
+        .close-history {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .history-list {
+            padding: 15px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.1);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 215, 0, 0.05);
+            border-color: rgba(255, 215, 0, 0.3);
+        }
+
+        .history-item-actions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: none;
+            gap: 8px;
+        }
+
+        .history-item:hover .history-item-actions {
+            display: flex;
+        }
+
+        .history-copy-btn {
+            background: rgba(147, 112, 219, 0.3);
+            border: none;
+            color: #9370db;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .history-copy-btn:hover {
+            background: rgba(147, 112, 219, 0.5);
+        }
+
+        /* .history-delete-btn {
+            background: rgba(255, 71, 87, 0.3);
+            border: none;
+            color: #ff4757;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        } */
+
+        /* .history-delete-btn:hover {
+            background: rgba(255, 71, 87, 0.5);
+        } */
+
+        .history-clear-btn {
+            background: rgba(255, 71, 87, 0.2);
+            border: 1px solid rgba(255, 71, 87, 0.3);
+            color: #ff4757;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .history-clear-btn:hover {
+            background: rgba(255, 71, 87, 0.3);
+        }
+
+        .history-time {
+            font-size: 0.7rem;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        .history-category {
+            display: inline-block;
+            background: rgba(147, 112, 219, 0.2);
+            color: #9370db;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            margin-bottom: 6px;
+        }
+
+        .history-question {
+            color: #e8d5b7;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .history-cards {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .history-card-thumb {
+            width: 30px;
+            height: 45px;
+            border-radius: 3px;
+            object-fit: cover;
+        }
+
+        .history-empty {
+            text-align: center;
+            padding: 40px 15px;
+            color: #666;
+        }
+
+        .history-empty .icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            opacity: 0.3;
+        }
+
+        .history-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .history-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .history-toggle {
+            position: fixed;
+            bottom: 20px;
+            left: 15px;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffd700, #ff8c00);
+            border: none;
+            color: #1a1a2e;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+            transition: all 0.3s ease;
+            z-index: 999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .history-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        /* 历史记录项删除按钮 */
+        .history-delete-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(255, 71, 87, 0.3);
+            border: none;
+            color: #ff4757;
+            background: transparent;  /* 移除背景色 */
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .history-delete-btn:hover {
+            background: rgba(255, 71, 87, 0.6);
+        }
+
+        /* 历史详情弹窗 */
+        .history-detail-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .history-detail-overlay.show {
+            display: flex;
+        }
+
+        .history-detail-popup {
+            background: linear-gradient(135deg, #1a1a2e, #2d1f3d);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            width: 100%;
+            max-width: 400px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .history-detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.1);
+            color: #ffd700;
+            font-size: 1rem;
+        }
+
+        .history-detail-close {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .history-detail-close:hover {
+            color: #fff;
+        }
+
+        .history-detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px 20px;
+        }
+
+        .history-detail-actions {
+            display: flex;
+            gap: 10px;
+            padding: 15px 20px;
+            border-top: 1px solid rgba(255, 215, 0, 0.1);
+        }
+
+        .history-detail-actions .btn {
+            flex: 1;
+            padding: 12px;
+        }
+
+        .history-detail-card {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+
+        .history-detail-card-name {
+            color: #ffd700;
+            font-size: 0.9rem;
+            margin-bottom: 3px;
+        }
+
+        .history-detail-card-name-cn {
+            color: #e8d5b7;
+            font-size: 0.85rem;
+            margin-bottom: 3px;
+        }
+
+        .history-detail-card-pos {
+            color: #9370db;
+            font-size: 0.75rem;
+            margin-bottom: 5px;
+        }
+
+        .history-detail-card-meaning {
+            color: #888;
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+
+        /* 底部按钮组 */
+        .result-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .result-actions .btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 0.9rem;
+        }
+
+        .btn-reveal {
+            background: linear-gradient(135deg, #9370db, #4b0082);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(147, 112, 219, 0.3);
+        }
+
+        /* 确认对话框 */
+        .confirm-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1001;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .confirm-overlay.show {
+            display: flex;
+        }
+
+        .confirm-popup {
+            background: linear-gradient(135deg, #1a1a2e, #2d1f3d);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            width: 100%;
+            max-width: 320px;
+            padding: 25px 20px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .confirm-icon {
+            font-size: 2rem;
+            color: #ffd700;
+            margin-bottom: 15px;
+            text-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+        }
+
+        .confirm-message {
+            color: #e8d5b7;
+            font-size: 1rem;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .confirm-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .confirm-actions .btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 0.9rem;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #943b3b, #894040);
+            color: #fff;
+            border: 1px solid rgba(255, 100, 100, 0.3);
+        }
+
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #9f2f2f, #914545);
+        }
+
+        /* 关于链接 */
+        .about-link {
+            color: #666;
+            font-size: 0.8rem;
+            text-decoration: none;
+            margin-top: 10px;
+            display: inline-block;
+            transition: color 0.3s;
+        }
+
+        .about-link:hover {
+            color: #9370db;
+        }
+
+        /* 关于弹窗 */
+        .about-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1002;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .about-overlay.show {
+            display: flex;
+        }
+
+        .about-popup {
+            background: linear-gradient(135deg, #1a1a2e, #2d1f3d);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+            width: 100%;
+            max-width: 360px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .about-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.1);
+            color: #ffd700;
+            font-size: 1rem;
+        }
+
+        .about-close {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .about-close:hover {
+            color: #fff;
+        }
+
+        .about-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .about-content h4 {
+            color: #ffd700;
+            font-size: 0.95rem;
+            margin-bottom: 10px;
+            margin-top: 15px;
+        }
+
+        .about-content h4:first-child {
+            margin-top: 0;
+        }
+
+        .about-content p {
+            color: #ccc;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .about-content .highlight {
+            color: #ffd700;
+        }
+
+        .about-content .alipay-title {
+            text-align: center;
+            color: #888;
+            font-size: 0.8rem;
+            margin: 15px 0 10px;
+        }
+
+        .about-content img {
+            width: 100%;
+            max-width: 200px;
+            display: block;
+            margin: 0 auto;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 215, 0, 0.2);
+        }
+
+        .about-content .thanks {
+            text-align: center;
+            color: #9370db;
+            font-size: 0.9rem;
+            margin-top: 15px;
+            font-style: italic;
+        }
+
+        /* 流星容器 - 在迷雾之上 */
+        .shooting-stars-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -0.5;
+            pointer-events: none;
+        }
+
+        .shooting-stars-container .shooting-star {
+            position: absolute;
+        }
+
+        /* Toast提示 */
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 30, 0.95);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 10px;
+            padding: 12px 25px;
+            color: #ffd700;
+            font-size: 0.9rem;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .toast.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .toast .toast-icon {
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="starry-bg" id="starryBg"></div>
+    <div class="mist"></div>
+    <div class="ambient-light candle"></div>
+    <div class="ambient-light magic"></div>
+    <div class="shooting-stars-container" id="shootingStarsContainer"></div>
+
+    <!-- 占卜动画遮罩 -->
+    <div class="divination-overlay" id="divinationOverlay">
+        <div class="magic-circle">
+            <svg viewBox="0 0 300 300">
+                <defs>
+                    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#ffd700"/>
+                        <stop offset="50%" style="stop-color:#ff8c00"/>
+                        <stop offset="100%" style="stop-color:#ffd700"/>
+                    </linearGradient>
+                    <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#9370db"/>
+                        <stop offset="100%" style="stop-color:#4b0082"/>
+                    </linearGradient>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <!-- 外圈装饰 -->
+                <circle cx="150" cy="150" r="140" fill="none" stroke="url(#goldGrad)" stroke-width="1" opacity="0.3"/>
+                <circle cx="150" cy="150" r="130" fill="none" stroke="url(#goldGrad)" stroke-width="0.5" opacity="0.4"/>
+
+                <!-- 符文环 - 12个符文带闪烁 -->
+                <g filter="url(#glow)">
+                    <text x="150" y="25" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2s" repeatCount="indefinite"/>✧
+                    </text>
+                    <text x="210.6" y="42.5" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.2s" repeatCount="indefinite" begin="0.2s"/>✦
+                    </text>
+                    <text x="257.5" y="90" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="1.8s" repeatCount="indefinite" begin="0.4s"/>✧
+                    </text>
+                    <text x="275" y="150" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.4s" repeatCount="indefinite" begin="0.6s"/>✦
+                    </text>
+                    <text x="257.5" y="210" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2s" repeatCount="indefinite" begin="0.8s"/>✧
+                    </text>
+                    <text x="210.6" y="257.5" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.3s" repeatCount="indefinite" begin="1s"/>✦
+                    </text>
+                    <text x="150" y="275" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="1.9s" repeatCount="indefinite" begin="1.2s"/>✧
+                    </text>
+                    <text x="89.4" y="257.5" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.1s" repeatCount="indefinite" begin="1.4s"/>✦
+                    </text>
+                    <text x="42.5" y="210" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.5s" repeatCount="indefinite" begin="1.6s"/>✧
+                    </text>
+                    <text x="25" y="150" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2s" repeatCount="indefinite" begin="1.8s"/>✦
+                    </text>
+                    <text x="42.5" y="90" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2.2s" repeatCount="indefinite" begin="2s"/>✧
+                    </text>
+                    <text x="89.4" y="42.5" text-anchor="middle" fill="#ffd700" font-size="14" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.5;0.9" dur="1.7s" repeatCount="indefinite" begin="2.2s"/>✦
+                    </text>
+                </g>
+
+                <!-- 大五角星 -->
+                <polygon points="150,30 175,115 265,115 190,165 220,250 150,195 80,250 110,165 35,115 125,115"
+                         fill="none" stroke="url(#goldGrad)" stroke-width="2" opacity="0.9" filter="url(#glow)"/>
+
+                <!-- 外圈大圆 - 亮度与五角星一致 -->
+                <circle cx="150" cy="150" r="140" fill="none" stroke="url(#goldGrad)" stroke-width="1" opacity="0.9" filter="url(#glow)"/>
+                <circle cx="150" cy="150" r="130" fill="none" stroke="url(#goldGrad)" stroke-width="0.5" opacity="0.9" filter="url(#glow)"/>
+
+                <!-- 内圈 -->
+                <circle cx="150" cy="150" r="45" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" opacity="0.9" filter="url(#glow)"/>
+
+                <!-- 中间圆环 - 从小圆到大圆的线条 -->
+                <g stroke="url(#goldGrad)" fill="none" opacity="0.7" filter="url(#glow)">
+                    <circle cx="150" cy="150" r="70" stroke-width="0.8">
+                        <animate attributeName="opacity" values="0.7;0.3;0.7" dur="3s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="150" cy="150" r="95" stroke-width="0.6">
+                        <animate attributeName="opacity" values="0.7;0.3;0.7" dur="3.5s" repeatCount="indefinite" begin="0.5s"/>
+                    </circle>
+                </g>
+
+                <!-- 从中心到中间圆环的射线 -->
+                <g stroke="url(#goldGrad)" stroke-width="0.4" opacity="0.5" filter="url(#glow)">
+                    <line x1="150" y1="150" x2="150" y2="70"><animate attributeName="opacity" values="0.5;0.2;0.5" dur="2s" repeatCount="indefinite"/></line>
+                    <line x1="150" y1="150" x2="150" y2="230"><animate attributeName="opacity" values="0.5;0.2;0.5" dur="2.2s" repeatCount="indefinite" begin="0.3s"/></line>
+                    <line x1="150" y1="150" x2="80" y2="150"><animate attributeName="opacity" values="0.5;0.2;0.5" dur="2.4s" repeatCount="indefinite" begin="0.6s"/></line>
+                    <line x1="150" y1="150" x2="220" y2="150"><animate attributeName="opacity" values="0.5;0.2;0.5" dur="2.6s" repeatCount="indefinite" begin="0.9s"/></line>
+                </g>
+
+                <!-- 3条弯曲的线条 -->
+                <g stroke="url(#goldGrad)" fill="none" stroke-width="0.6" opacity="0.6" filter="url(#glow)">
+                    <path d="M150,150 Q120,100 100,60">
+                        <animate attributeName="stroke-dasharray" values="0,80;80,0;0,80" dur="5s" repeatCount="indefinite"/>
+                        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="5s" repeatCount="indefinite"/>
+                    </path>
+                    <path d="M150,150 Q180,100 200,60">
+                        <animate attributeName="stroke-dasharray" values="0,80;80,0;0,80" dur="5s" repeatCount="indefinite" begin="1.5s"/>
+                        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="5s" repeatCount="indefinite" begin="1.5s"/>
+                    </path>
+                    <path d="M150,150 Q200,200 220,240">
+                        <animate attributeName="stroke-dasharray" values="0,80;80,0;0,80" dur="5s" repeatCount="indefinite" begin="3s"/>
+                        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="5s" repeatCount="indefinite" begin="3s"/>
+                    </path>
+                </g>
+
+                <!-- 内五角星 -->
+                <polygon points="150,115 160,140 185,140 165,155 175,180 150,165 125,180 135,155 115,140 140,140"
+                         fill="rgba(255,215,0,0.1)" stroke="url(#goldGrad)" stroke-width="1" opacity="0.7"/>
+
+                <!-- 装饰线条 - 连接星星 -->
+                <g opacity="0.2">
+                    <line x1="150" y1="45" x2="150" y2="105" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="150" y1="195" x2="150" y2="255" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="45" y1="150" x2="105" y2="150" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="195" y1="150" x2="255" y2="150" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="70" y1="70" x2="110" y2="110" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="230" y1="70" x2="190" y2="110" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="70" y1="230" x2="110" y2="190" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                    <line x1="230" y1="230" x2="190" y2="190" stroke="url(#goldGrad)" stroke-width="0.5"/>
+                </g>
+
+                <!-- 中心太阳 - 发光圆 + 射线 -->
+                <g filter="url(#glow)" opacity="0.9">
+                    <!-- 太阳光芒射线 -->
+                    <g stroke="url(#goldGrad)" stroke-width="1" stroke-linecap="round">
+                        <line x1="150" y1="60" x2="150" y2="80"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite"/></line>
+                        <line x1="150" y1="220" x2="150" y2="240"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite" begin="0.5s"/></line>
+                        <line x1="80" y1="110" x2="95" y2="125"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite" begin="1s"/></line>
+                        <line x1="220" y1="110" x2="205" y2="125"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite" begin="1.5s"/></line>
+                        <line x1="80" y1="190" x2="95" y2="175"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite" begin="2s"/></line>
+                        <line x1="220" y1="190" x2="205" y2="175"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="3s" repeatCount="indefinite" begin="2.5s"/></line>
+                        <line x1="60" y1="150" x2="80" y2="150"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="2s" repeatCount="indefinite"/></line>
+                        <line x1="220" y1="150" x2="240" y2="150"><animate attributeName="opacity" values="0.9;0.4;0.9" dur="2s" repeatCount="indefinite" begin="1s"/></line>
+                        <line x1="90" y1="90" x2="105" y2="105"><animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="0.3s"/></line>
+                        <line x1="210" y1="90" x2="195" y2="105"><animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="0.8s"/></line>
+                        <line x1="90" y1="210" x2="105" y2="195"><animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="1.3s"/></line>
+                        <line x1="210" y1="210" x2="195" y2="195"><animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="1.8s"/></line>
+                    </g>
+                    <!-- 太阳中心圆 -->
+                    <circle cx="150" cy="150" r="25" fill="url(#goldGrad)" opacity="0.8"/>
+                    <circle cx="150" cy="150" r="18" fill="#1a1a2e" opacity="0.9"/>
+                    <circle cx="150" cy="150" r="10" fill="url(#goldGrad)" opacity="0.9"/>
+                </g>
+
+                <!-- 从中心往外伸长的线条 -->
+                <g filter="url(#glow)" stroke="url(#goldGrad)" stroke-width="0.5" fill="none" opacity="0.6">
+                    
+                </g>
+
+                <!-- 32个随机分布的闪烁小星星 -->
+                <g filter="url(#glow)">
+                    <!-- 第一圈 - 8个星星 -->
+                    <polygon points="150,55 151,58 154,58 152,60 153,63 150,61 147,63 148,60 146,58 149,58" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite"/></polygon>
+                    <polygon points="190,70 191,72 193,72 192,74 192,76 190,75 188,76 188,74 187,72 189,72" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.3s" repeatCount="indefinite" begin="0.2s"/></polygon>
+                    <polygon points="220,110 221,112 223,112 222,114 222,116 220,115 218,116 218,114 217,112 219,112" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.8s" repeatCount="indefinite" begin="0.4s"/></polygon>
+                    <polygon points="235,150 236,152 238,152 237,154 237,156 235,155 233,156 233,154 232,152 234,152" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.5s" repeatCount="indefinite" begin="0.6s"/></polygon>
+                    <polygon points="220,190 221,192 223,192 222,194 222,196 220,195 218,196 218,194 217,192 219,192" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2.1s" repeatCount="indefinite" begin="0.8s"/></polygon>
+                    <polygon points="190,230 191,232 193,232 192,234 192,236 190,235 188,236 188,234 187,232 189,232" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.4s" repeatCount="indefinite" begin="1s"/></polygon>
+                    <polygon points="150,245 151,248 154,248 152,250 153,253 150,251 147,253 148,250 146,248 149,248" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.9s" repeatCount="indefinite" begin="1.2s"/></polygon>
+                    <polygon points="110,230 111,232 113,232 112,234 112,236 110,235 108,236 108,234 107,232 109,232" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.6s" repeatCount="indefinite" begin="1.4s"/></polygon>
+                    <!-- 第二圈 - 8个星星 -->
+                    <polygon points="80,150 81,152 83,152 82,154 82,156 80,155 78,156 78,154 77,152 79,152" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.2s" repeatCount="indefinite" begin="0.1s"/></polygon>
+                    <polygon points="110,190 111,192 113,192 112,194 112,196 110,195 108,196 108,194 107,192 109,192" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" begin="0.3s"/></polygon>
+                    <polygon points="80,110 81,112 83,112 82,114 82,116 80,115 78,116 78,114 77,112 79,112" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.7s" repeatCount="indefinite" begin="0.5s"/></polygon>
+                    <polygon points="65,85 66,87 68,87 67,89 67,91 65,90 63,91 63,89 62,87 64,87" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.7s" repeatCount="indefinite" begin="0.7s"/></polygon>
+                    <polygon points="85,65 86,67 88,67 87,69 87,71 85,70 83,71 83,69 82,67 84,67" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.3s" repeatCount="indefinite" begin="0.9s"/></polygon>
+                    <polygon points="130,55 131,57 133,57 132,59 132,61 130,60 128,61 128,59 127,57 129,57" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2.1s" repeatCount="indefinite" begin="1.1s"/></polygon>
+                    <polygon points="170,245 171,247 173,247 172,249 172,251 170,250 168,251 168,249 167,247 169,247" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.8s" repeatCount="indefinite" begin="1.3s"/></polygon>
+                    <polygon points="245,130 246,132 248,132 247,134 247,136 245,135 243,136 243,134 242,132 244,132" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.8s" repeatCount="indefinite" begin="1.5s"/></polygon>
+                    <!-- 第三圈 - 8个星星 -->
+                    <polygon points="100,100 101,102 103,102 102,104 102,106 100,105 98,106 98,104 97,102 99,102" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.4s" repeatCount="indefinite" begin="0.15s"/></polygon>
+                    <polygon points="200,100 201,102 203,102 202,104 202,106 200,105 198,106 198,104 197,102 199,102" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2.2s" repeatCount="indefinite" begin="0.35s"/></polygon>
+                    <polygon points="200,200 201,202 203,202 202,204 202,206 200,205 198,206 198,204 197,202 199,202" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.9s" repeatCount="indefinite" begin="0.55s"/></polygon>
+                    <polygon points="100,200 101,202 103,202 102,204 102,206 100,205 98,206 98,204 97,202 99,202" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.6s" repeatCount="indefinite" begin="0.75s"/></polygon>
+                    <polygon points="130,130 131,132 133,132 132,134 132,136 130,135 128,136 128,134 127,132 129,132" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.3s" repeatCount="indefinite" begin="0.95s"/></polygon>
+                    <polygon points="170,130 171,132 173,132 172,134 172,136 170,135 168,136 168,134 167,132 169,132" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" begin="1.15s"/></polygon>
+                    <polygon points="170,170 171,172 173,172 172,174 172,176 170,175 168,176 168,174 167,172 169,172" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.8s" repeatCount="indefinite" begin="1.35s"/></polygon>
+                    <polygon points="130,170 131,172 133,172 132,174 132,176 130,175 128,176 128,174 127,172 129,172" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.5s" repeatCount="indefinite" begin="1.55s"/></polygon>
+                    <!-- 第四圈 - 8个星星 -->
+                    <polygon points="55,150 56,152 58,152 57,154 57,156 55,155 53,156 53,154 52,152 54,152" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.4s" repeatCount="indefinite" begin="0.25s"/></polygon>
+                    <polygon points="150,40 151,42 153,42 152,44 152,46 150,45 148,46 148,44 147,42 149,42" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2.1s" repeatCount="indefinite" begin="0.45s"/></polygon>
+                    <polygon points="150,260 151,262 153,262 152,264 152,266 150,265 148,266 148,264 147,262 149,262" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.9s" repeatCount="indefinite" begin="0.65s"/></polygon>
+                    <polygon points="245,150 246,152 248,152 247,154 247,156 245,155 243,156 243,154 242,152 244,152" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.7s" repeatCount="indefinite" begin="0.85s"/></polygon>
+                    <polygon points="70,200 71,202 73,202 72,204 72,206 70,205 68,206 68,204 67,202 69,202" fill="#ffd700" opacity="0.7"><animate attributeName="opacity" values="0.7;0.2;0.7" dur="2.3s" repeatCount="indefinite" begin="1.05s"/></polygon>
+                    <polygon points="230,200 231,202 233,202 232,204 232,206 230,205 228,206 228,204 227,202 229,202" fill="#ffd700" opacity="0.8"><animate attributeName="opacity" values="0.8;0.2;0.8" dur="2s" repeatCount="indefinite" begin="1.25s"/></polygon>
+                    <polygon points="230,100 231,102 233,102 232,104 232,106 230,105 228,106 228,104 227,102 229,102" fill="#ffd700" opacity="0.9"><animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.7s" repeatCount="indefinite" begin="1.45s"/></polygon>
+                    <polygon points="70,100 71,102 73,102 72,104 72,106 70,105 68,106 68,104 67,102 69,102" fill="#ffd700" opacity="0.6"><animate attributeName="opacity" values="0.6;0.1;0.6" dur="2.8s" repeatCount="indefinite" begin="1.65s"/></polygon>
+
+                    <!-- 3颗随机偏离中心的星星 -->
+                    <polygon points="120,130 122,134 128,134 123,138 125,144 120,140 115,144 117,138 112,134 118,134" fill="#ffd700" opacity="0.9">
+                        <animate attributeName="opacity" values="0.9;0.3;0.9" dur="1.5s" repeatCount="indefinite"/>
+                    </polygon>
+                    <polygon points="185,125 186,127 189,127 187,129 188,132 185,130 182,132 183,129 181,127 184,127" fill="#ffd700" opacity="0.85">
+                        <animate attributeName="opacity" values="0.85;0.25;0.85" dur="1.8s" repeatCount="indefinite" begin="0.3s"/>
+                    </polygon>
+                    <polygon points="140,175 142,179 148,179 143,183 145,189 140,185 135,189 137,183 132,179 138,179" fill="#ffd700" opacity="0.95">
+                        <animate attributeName="opacity" values="0.95;0.35;0.95" dur="1.3s" repeatCount="indefinite" begin="0.6s"/>
+                    </polygon>
+
+                    <!-- 闪光效果 - 黄色亮点闪烁 -->
+                    <g fill="#ffd700" filter="url(#glow)">
+                        <circle cx="135" cy="120" r="2">
+                            <animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/>
+                            <animate attributeName="r" values="1;3;1" dur="1s" repeatCount="indefinite"/>
+                        </circle>
+                        <circle cx="165" cy="170" r="1.5">
+                            <animate attributeName="opacity" values="0;1;0" dur="0.8s" repeatCount="indefinite" begin="0.2s"/>
+                            <animate attributeName="r" values="1;2.5;1" dur="0.8s" repeatCount="indefinite" begin="0.2s"/>
+                        </circle>
+                        <circle cx="175" cy="135" r="1.8">
+                            <animate attributeName="opacity" values="0;1;0" dur="1.2s" repeatCount="indefinite" begin="0.4s"/>
+                            <animate attributeName="r" values="1;2;1" dur="1.2s" repeatCount="indefinite" begin="0.4s"/>
+                        </circle>
+                        <circle cx="125" cy="165" r="1.2">
+                            <animate attributeName="opacity" values="0;1;0" dur="0.9s" repeatCount="indefinite" begin="0.6s"/>
+                            <animate attributeName="r" values="0.8;2;0.8" dur="0.9s" repeatCount="indefinite" begin="0.6s"/>
+                        </circle>
+                        <circle cx="155" cy="190" r="1.5">
+                            <animate attributeName="opacity" values="0;1;0" dur="1.1s" repeatCount="indefinite" begin="0.8s"/>
+                            <animate attributeName="r" values="1;2.2;1" dur="1.1s" repeatCount="indefinite" begin="0.8s"/>
+                        </circle>
+                        <circle cx="110" cy="140" r="1">
+                            <animate attributeName="opacity" values="0;1;0" dur="1.4s" repeatCount="indefinite" begin="1s"/>
+                            <animate attributeName="r" values="0.8;1.8;0.8" dur="1.4s" repeatCount="indefinite" begin="1s"/>
+                        </circle>
+                        <circle cx="180" cy="160" r="1.3">
+                            <animate attributeName="opacity" values="0;1;0" dur="0.7s" repeatCount="indefinite" begin="0.1s"/>
+                            <animate attributeName="r" values="0.8;2.5;0.8" dur="0.7s" repeatCount="indefinite" begin="0.1s"/>
+                        </circle>
+                        <circle cx="145" cy="110" r="1.4">
+                            <animate attributeName="opacity" values="0;1;0" dur="1.3s" repeatCount="indefinite" begin="0.5s"/>
+                            <animate attributeName="r" values="1;2.2;1" dur="1.3s" repeatCount="indefinite" begin="0.5s"/>
+                        </circle>
+                        <circle cx="165" cy="195" r="1.1">
+                            <animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite" begin="0.9s"/>
+                            <animate attributeName="r" values="0.8;1.8;0.8" dur="1s" repeatCount="indefinite" begin="0.9s"/>
+                        </circle>
+                        <circle cx="115" cy="180" r="1.2">
+                            <animate attributeName="opacity" values="0;1;0" dur="0.6s" repeatCount="indefinite" begin="0.3s"/>
+                            <animate attributeName="r" values="0.8;2;0.8" dur="0.6s" repeatCount="indefinite" begin="0.3s"/>
+                        </circle>
+                    </g>
+                </g>
+
+               <!-- 左侧月亮 - 升级版 -->
+<g filter="url(#glow)" transform="translate(95, 150)">
+    <!-- 外层光晕 -->
+    <circle cx="0" cy="0" r="50" fill="none" stroke="rgba(147,112,219,0.2)" stroke-width="1.5" opacity="0.6">
+        <animate attributeName="r" values="30;34;30" dur="5s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0.6;0.3;0.6" dur="5s" repeatCount="indefinite"/>
+    </circle>
+    
+    <!-- 中层光晕 -->
+    <circle cx="0" cy="0" r="46" fill="none" stroke="rgba(200,180,255,0.3)" stroke-width="1.5" opacity="0.7">
+        <animate attributeName="r" values="24;28;24" dur="4s" repeatCount="indefinite" begin="0.5s"/>
+        <animate attributeName="opacity" values="0.7;0.4;0.7" dur="4s" repeatCount="indefinite"/>
+    </circle>
+    
+
+    
+    <!-- 月亮内部细节 -->
+    <ellipse cx="-3" cy="5" rx="4" ry="2" fill="rgba(180,160,255,0.4)" opacity="0.8">
+        <animate attributeName="opacity" values="0.8;0.4;0.8" dur="3s" repeatCount="indefinite"/>
+    </ellipse>
+    
+    <ellipse cx="5" cy="-4" rx="3" ry="2" fill="rgba(160,140,255,0.3)" opacity="0.6">
+        <animate attributeName="opacity" values="0.6;0.3;0.6" dur="4s" repeatCount="indefinite" begin="0.7s"/>
+    </ellipse>
+    
+    <!-- 月亮内部的星星群 -->
+    <g id="moonStars">
+        <!-- 中央大星星 -->
+        <polygon points="0,-8 -2,-4 -4,-3 -2,-1 0,2 2,-1 4,-3 2,-4" 
+                 fill="#ffd700" opacity="0.9">
+            <animate attributeName="opacity" values="0.9;0.5;0.9" dur="2s" repeatCount="indefinite"/>
+            
+        </polygon>
+        
+        <!-- 小星星1 -->
+        <polygon points="8,-12 7,-11 9,-10 7,-9 8,-8 9,-9 11,-10 9,-11" 
+                 fill="#ffeb99" opacity="0.7">
+            <animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.5s" repeatCount="indefinite" begin="0.3s"/>
+        </polygon>
+        
+        <!-- 小星星2 -->
+        <polygon points="-10,6 -9,7 -8,6 -9,5 -10,4 -11,5 -12,6 -11,7" 
+                 fill="#ffeb99" opacity="0.6">
+            <animate attributeName="opacity" values="0.6;0.2;0.6" dur="3s" repeatCount="indefinite" begin="0.5s"/>
+        </polygon>
+        
+        <!-- 小星星3 -->
+        <polygon points="5,10 6,11 7,10 6,9 5,8 4,9 3,10 4,11" 
+                 fill="#ffeb99" opacity="0.7">
+            <animate attributeName="opacity" values="0.7;0.3;0.7" dur="2.8s" repeatCount="indefinite" begin="0.8s"/>
+        </polygon>
+        
+        <!-- 小星星4 -->
+        <polygon points="-6,-10 -5,-9 -4,-10 -5,-11 -6,-12 -7,-11 -8,-10 -7,-9" 
+                 fill="#ffeb99" opacity="0.5">
+            <animate attributeName="opacity" values="0.5;0.1;0.5" dur="3.5s" repeatCount="indefinite" begin="1s"/>
+        </polygon>
+    </g>
+    
+    <!-- 月亮的闪烁光点 -->
+    <circle cx="8" cy="-6" r="0.8" fill="white" opacity="0">
+        <animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite" begin="1.2s"/>
+    </circle>
+    
+    <circle cx="-7" cy="8" r="0.6" fill="white" opacity="0">
+        <animate attributeName="opacity" values="0;1;0" dur="2.5s" repeatCount="indefinite" begin="2s"/>
+    </circle>
+    
+    <circle cx="0" cy="12" r="0.7" fill="white" opacity="0">
+        <animate attributeName="opacity" values="0;1;0" dur="3s" repeatCount="indefinite" begin="3s"/>
+    </circle>
+</g>
+
+<!-- 在SVG的defs区域添加这个渐变（如果还没有的话） -->
+<defs>
+    <radialGradient id="moonGradient" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgba(180,160,255,0.9)"/>
+        <stop offset="50%" stop-color="rgba(147,112,219,0.8)"/>
+        <stop offset="100%" stop-color="rgba(130,100,200,0.7)"/>
+    </radialGradient>
+</defs>
+
+
+                <!-- 右侧小星星 -->
+                <g filter="url(#glow)">
+                    <polygon points="205,120 207,124 211,124 208,127 209,131 205,129 201,131 202,127 199,124 203,124" fill="#ffd700" opacity="0.7">
+                        <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite"/>
+                    </polygon>
+                    <polygon points="215,180 216,182 218,182 216,184 217,186 215,185 213,186 214,184 212,182 214,182" fill="#ffd700" opacity="0.6">
+                        <animate attributeName="opacity" values="0.6;0.2;0.6" dur="2s" repeatCount="indefinite" begin="0.5s"/>
+                    </polygon>
+                    <polygon points="195,170 196,172 198,172 196,174 197,176 195,175 193,176 194,174 192,172 194,172" fill="#ffd700" opacity="0.5">
+                        <animate attributeName="opacity" values="0.5;0.1;0.5" dur="2.5s" repeatCount="indefinite" begin="1s"/>
+                    </polygon>
+                </g>
+
+                <!-- 流光线条装饰 -->
+                <g opacity="0.4" stroke="url(#goldGrad)" fill="none" stroke-width="0.3">
+                    <path d="M150,150 Q100,100 80,60">
+                        <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="4s" repeatCount="indefinite"/>
+                        <animate attributeName="opacity" values="0.4;0.8;0.4" dur="4s" repeatCount="indefinite"/>
+                    </path>
+                    <path d="M150,150 Q200,100 220,60">
+                        <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="4s" repeatCount="indefinite" begin="1s"/>
+                        <animate attributeName="opacity" values="0.4;0.8;0.4" dur="4s" repeatCount="indefinite" begin="1s"/>
+                    </path>
+                    <path d="M150,150 Q100,200 80,240">
+                        <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="4s" repeatCount="indefinite" begin="2s"/>
+                        <animate attributeName="opacity" values="0.4;0.8;0.4" dur="4s" repeatCount="indefinite" begin="2s"/>
+                    </path>
+                    <path d="M150,150 Q200,200 220,240">
+                        <animate attributeName="stroke-dasharray" values="0,100;100,0;0,100" dur="4s" repeatCount="indefinite" begin="3s"/>
+                        <animate attributeName="opacity" values="0.4;0.8;0.4" dur="4s" repeatCount="indefinite" begin="3s"/>
+                    </path>
+                </g>
+
+                <!-- 小流星点缀 -->
+                <g filter="url(#glow)">
+                    <!-- 流星1 -->
+                    <line x1="60" y1="60" x2="75" y2="75" stroke="url(#goldGrad)" stroke-width="2" opacity="0.6">
+                        <animate attributeName="opacity" values="0.6;0;0.6" dur="2s" repeatCount="indefinite" begin="0s"/>
+                    </line>
+                    <!-- 流星2 -->
+                    <line x1="240" y1="55" x2="255" y2="70" stroke="url(#goldGrad)" stroke-width="2" opacity="0.5">
+                        <animate attributeName="opacity" values="0.5;0;0.5" dur="2.5s" repeatCount="indefinite" begin="0.5s"/>
+                    </line>
+                    <!-- 流星3 -->
+                    <line x1="55" y1="240" x2="70" y2="255" stroke="url(#goldGrad)" stroke-width="2" opacity="0.7">
+                        <animate attributeName="opacity" values="0.7;0;0.7" dur="1.8s" repeatCount="indefinite" begin="1s"/>
+                    </line>
+                    <!-- 流星4 -->
+                    <line x1="230" y1="230" x2="245" y2="245" stroke="url(#goldGrad)" stroke-width="2" opacity="0.4">
+                        <animate attributeName="opacity" values="0.4;0;0.4" dur="3s" repeatCount="indefinite" begin="1.5s"/>
+                    </line>
+                </g>
+
+                <!-- 装饰性圆环 -->
+                <circle cx="150" cy="150" r="70" fill="none" stroke="url(#purpleGrad)" stroke-width="0.5" opacity="0.4" stroke-dasharray="10,5"/>
+                <circle cx="150" cy="150" r="95" fill="none" stroke="url(#purpleGrad)" stroke-width="0.3" opacity="0.3" stroke-dasharray="5,10"/>
+
+                <!-- 放射线 -->
+                <g opacity="0.3">
+                    <line x1="150" y1="10" x2="150" y2="30" stroke="url(#goldGrad)" stroke-width="1"/>
+                    <line x1="150" y1="270" x2="150" y2="290" stroke="url(#goldGrad)" stroke-width="1"/>
+                    <line x1="10" y1="150" x2="30" y2="150" stroke="url(#goldGrad)" stroke-width="1"/>
+                    <line x1="270" y1="150" x2="290" y2="150" stroke="url(#goldGrad)" stroke-width="1"/>
+                </g>
+            </svg>
+            <!-- 第二层旋转 -->
+            <svg viewBox="0 0 300 300" style="position: absolute; top: 0; left: 0;">
+                <circle cx="150" cy="150" r="120" fill="none" stroke="rgba(147,112,219,0.3)" stroke-width="0.5" stroke-dasharray="15,10"/>
+                <circle cx="150" cy="150" r="85" fill="none" stroke="rgba(147,112,219,0.2)" stroke-width="0.3" stroke-dasharray="8,5"/>
+                <!-- 额外的六芒星 -->
+                <polygon points="150,60 185,120 150,180 115,120" fill="none" stroke="rgba(147,112,219,0.5)" stroke-width="0.8" opacity="0.6"/>
+                <polygon points="150,90 170,120 150,150 130,120" fill="rgba(147,112,219,0.1)" stroke="rgba(147,112,219,0.4)" stroke-width="0.5" opacity="0.5"/>
+            </svg>
+        </div>
+        <div class="mantra-container">
+            <div class="mantra-text" id="mantraText">
+                <span class="chinese"></span>
+                <span class="english"></span>
+            </div>
+        </div>
+        <button class="cancel-divination" id="cancelBtn">取消</button>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1 class="logo">ASTRAL TAROT</h1>
+            <p class="logo-sub">星 界 塔 罗</p>
+            <div class="divider">
+                <span class="symbol">✧</span>
+            </div>
+        </header>
+
+        <div class="controls">
+            <div class="input-group">
+                <label for="category">占卜方向</label>
+                <select id="category">
+                    <option value="love">爱情 · 感情</option>
+                    <option value="career">事业 · 工作</option>
+                    <option value="finance">财富 · 财运</option>
+                    <option value="health">健康 · 身心</option>
+                    <option value="relationships">人际关系</option>
+                    <option value="spiritual">灵性 · 成长</option>
+                    <option value="general">泛指（通用）</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="spread">牌阵选择</label>
+                <select id="spread">
+                    <option value="3">三张牌阵</option>
+                    <option value="5">五张牌阵</option>
+                    <option value="7">七张牌阵</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="question">你的问题</label>
+                <textarea id="question" placeholder="默念你的问题，让塔罗牌为你指引..."></textarea>
+            </div>
+
+            <!-- 占卜动画选项 -->
+            <div class="option-row">
+                <span class="option-label">启用占卜动画</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="enableAnimation" checked>
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" id="startBtn">
+                    <span>✦ 开始占卜 ✦</span>
+                </button>
+                <button class="btn btn-reveal" id="revealBtn" disabled style="display:none;">
+                    <span>✦ 全部翻开 ✦</span>
+                </button>
+                <button class="btn btn-secondary" id="resetBtn">
+                    <span>✦ 重置 ✦</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="deck-stack">
+                <div class="card"></div>
+            </div>
+            <p class="loading-text">正在洗牌...</p>
+        </div>
+
+        <div class="spreading-area" id="spreadingArea"></div>
+
+        <div class="result" id="result">
+            <div class="result-header">
+                <div class="result-title">✦ 占卜结果 ✦</div>
+                <div class="result-meta" id="resultMeta"></div>
+            </div>
+            <div class="result-info" id="resultInfo"></div>
+            <div class="result-cards" id="resultCards"></div>
+            <div class="interpretation" id="interpretation"></div>
+            <div class="result-actions">
+                <button class="btn btn-secondary" id="copyResultBtn">
+                    <span>✦ 复制结果 ✦</span>
+                </button>
+                <button class="btn btn-secondary" id="newDivinationBtn">
+                    <span>✦ 新占卜 ✦</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="tips">
+            <h4>✦ 塔罗礼仪</h4>
+            <p>1. 保持清净心境，专注于问题<br>
+            2. 诚心默念，让潜意识引导<br>
+            3. 牌面解答仅供参考<br>
+            4. 最正确的答案在你心中</p>
+        </div>
+
+        <footer>
+            <div class="symbol">✧ ✦ ✧</div>
+            <p>愿智慧与你同在</p>
+            <a href="#" class="about-link" id="aboutLink">Astral Tarot · 关于星界塔罗</a>
+        </footer>
+    </div>
+
+    <!-- 历史记录面板 -->
+    <div class="history-overlay" id="historyOverlay"></div>
+    <div class="history-panel" id="historyPanel">
+        <div class="history-header">
+            <h3>✦ 占卜历史 ✦</h3>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="history-clear-btn" id="clearHistoryBtn" title="清空全部">清空</button>
+                <button class="close-history" id="closeHistoryBtn">×</button>
+            </div>
+        </div>
+        <div class="history-list" id="historyList">
+            <div class="history-empty">
+                <div class="icon">✧</div>
+                <p>暂无占卜记录</p>
+            </div>
+        </div>
+    </div>
+
+    <button class="history-toggle" id="historyToggleBtn">
+        ✦
+    </button>
+
+    <!-- 历史详情弹窗 -->
+    <div class="history-detail-overlay" id="historyDetailOverlay">
+        <div class="history-detail-popup">
+            <div class="history-detail-header">
+                <span>✦ 占卜详情 ✦</span>
+                <button class="history-detail-close" id="closeHistoryDetail">✕</button>
+            </div>
+            <div class="history-detail-content" id="historyDetailContent"></div>
+            <div class="history-detail-actions">
+                <button class="btn btn-secondary" id="detailCopyBtn">
+                    <span>✦ 复制</span>
+                </button>
+                <button class="btn btn-primary" id="detailConfirmBtn">
+                    <span>✓ 确认</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认对话框 -->
+    <div class="confirm-overlay" id="confirmOverlay">
+        <div class="confirm-popup">
+            <div class="confirm-icon">✦</div>
+            <div class="confirm-message" id="confirmMessage">确定要删除吗？</div>
+            <div class="confirm-actions">
+                <button class="btn btn-secondary" id="confirmCancelBtn">
+                    <span>取消</span>
+                </button>
+                <button class="btn btn-danger" id="confirmOkBtn">
+                    <span>确定</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 关于弹窗 -->
+    <div class="about-overlay" id="aboutOverlay">
+        <div class="about-popup">
+            <div class="about-header">
+                <span>关于星界塔罗</span>
+                <button class="about-close" id="closeAbout">✕</button>
+            </div>
+            <div class="about-content">
+                <h4>开发初衷</h4>
+                <p>星界塔罗是一款基于韦特塔罗牌的免费占卜应用，旨在为用户提供便捷、神秘的塔罗占卜体验。</p>
+
+                <h4>免费开源</h4>
+                <p>本项目完全<span class="highlight">免费开源</span>，不收取任何费用。如果你喜欢这个应用，欢迎分享给更多的朋友。</p>
+
+                <h4>支持作者</h4>
+                <p>开发和维护这个应用需要投入大量的时间和精力。如果你觉得这个应用对你有帮助，欢迎<span class="highlight">打赏支持</span>，你的支持是我持续更新的动力！</p>
+
+                <p class="alipay-title">支付宝打赏</p>
+                <img src="pay.jpg" alt="支付宝收款码" onerror="this.style.display='none';this.previousElementSibling.textContent='收款码图片不存在';">
+
+                <p class="thanks">感谢你的支持与陪伴！ </p>
+                <p class="alipay-title">联系作者：zzzzzier（微信）</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast提示 -->
+    <div class="toast" id="toast">
+        <span class="toast-icon">✦</span>
+        <span class="toast-message">已复制</span>
+    </div>
+
+    <script>
+        // 塔罗牌数据
+        const tarotData = {
+            0: { name: "愚人", en: "The Fool", meaning: "新的开始、冒险、自由、纯真、无限可能" },
+            1: { name: "魔术师", en: "The Magician", meaning: "创造力、技巧、意志力、显化、行动力" },
+            2: { name: "女祭司", en: "The High Priestess", meaning: "直觉、神秘、潜意识、智慧、内在知识" },
+            3: { name: "皇后", en: "The Empress", meaning: "丰饶、母性、创造力、自然、滋养" },
+            4: { name: "皇帝", en: "The Emperor", meaning: "权威、秩序、稳定、领导、结构" },
+            5: { name: "教皇", en: "The Hierophant", meaning: "传统、信仰、导师、精神指导、社会规范" },
+            6: { name: "恋人", en: "The Lovers", meaning: "爱情、选择、和谐、伙伴关系、价值观" },
+            7: { name: "战车", en: "The Chariot", meaning: "意志力、胜利、控制、决心、克服障碍" },
+            8: { name: "力量", en: "Strength", meaning: "勇气、耐心、内在力量、温柔与坚强" },
+            9: { name: "隐者", en: "The Hermit", meaning: "内省、孤独寻找、自我探索、谨慎" },
+            10: { name: "命运之轮", en: "Wheel of Fortune", meaning: "命运转折、 cycles、运气、变化、时机" },
+            11: { name: "正义", en: "Justice", meaning: "公正、真相、因果、法律、平衡" },
+            12: { name: "倒吊人", en: "The Hanged Man", meaning: "牺牲、等待、新视角、暂停、臣服" },
+            13: { name: "死神", en: "Death", meaning: "结束、转变、释放、蜕变、新生" },
+            14: { name: "节制", en: "Temperance", meaning: "平衡、调和、耐心、净化、中庸" },
+            15: { name: "恶魔", en: "The Devil", meaning: "束缚、物质主义、欲望、阴影、执着" },
+            16: { name: "高塔", en: "The Tower", meaning: "突然变化、危机、解放、打破幻象" },
+            17: { name: "星星", en: "The Star", meaning: "希望、灵感、平静、疗愈、灵性" },
+            18: { name: "月亮", en: "The Moon", meaning: "幻觉、恐惧、潜意识、梦境、不确定性" },
+            19: { name: "太阳", en: "The Sun", meaning: "快乐、成功、积极、活力、真理" },
+            20: { name: "审判", en: "Judgement", meaning: "觉醒、召唤、原谅、重生、决定" },
+            21: { name: "世界", en: "The World", meaning: "完成、成就、整体、旅行、里程碑" },
+            22: { name: "权杖Ace", en: "Ace of Wands", meaning: "新的开始、热情、创造力、原动力" },
+            23: { name: "权杖二", en: "Two of Wands", meaning: "计划、选择、评估、 alternatives" },
+            24: { name: "权杖三", en: "Three of Wands", meaning: "扩张、成长、进展、团队合作" },
+            25: { name: "权杖四", en: "Four of Wands", meaning: "稳定、庆祝、基础、安全" },
+            26: { name: "权杖五", en: "Five of Wands", meaning: "冲突、竞争、挑战、混乱" },
+            27: { name: "权杖六", en: "Six of Wands", meaning: "胜利、认可、成功、荣誉" },
+            28: { name: "权杖七", en: "Seven of Wands", meaning: "防御、面对挑战、坚持、勇气" },
+            29: { name: "权杖八", en: "Eight of Wands", meaning: "快速行动、消息、旅行、效率" },
+            30: { name: "权杖九", en: "Nine of Wands", meaning: "防御姿态、警觉、韧性、准备" },
+            31: { name: "权杖十", en: "Ten of Wands", meaning: "负担、压力、责任、过度努力" },
+            32: { name: "权杖侍从", en: "Page of Wands", meaning: "冒险、新机会、热情、探索" },
+            33: { name: "权杖骑士", en: "Knight of Wands", meaning: "行动、冲动、冒险、旅行" },
+            34: { name: "权杖皇后", en: "Queen of Wands", meaning: "自信、魅力、热情、独立" },
+            35: { name: "权杖国王", en: "King of Wands", meaning: "领导、远见、权威、开创者" },
+            36: { name: "圣杯Ace", en: "Ace of Cups", meaning: "新情感、爱情、喜悦、创造力" },
+            37: { name: "圣杯二", en: "Two of Cups", meaning: " partnership、和谐、连接、选择" },
+            38: { name: "圣杯三", en: "Three of Cups", meaning: " celebration、友谊、欢乐、团队" },
+            39: { name: "圣杯四", en: "Four of Cups", meaning: "停滞、倦怠、休息、沉思" },
+            40: { name: "圣杯五", en: "Five of Cups", meaning: "悲伤、失望、损失、遗憾" },
+            41: { name: "圣杯六", en: "Six of Cups", meaning: " nostalgia、回忆、怀旧、童年" },
+            42: { name: "圣杯七", en: "Seven of Cups", meaning: "选择、幻觉、 daydream、愿景" },
+            43: { name: "圣杯八", en: "Eight of Cups", meaning: "离开、寻找、放弃、精神追寻" },
+            44: { name: "圣杯九", en: "Nine of Cups", meaning: " pleasure、满足、梦想成真" },
+            45: { name: "圣杯十", en: "Ten of Cups", meaning: " joy、幸福、家庭、和谐" },
+            46: { name: "圣杯侍从", en: "Page of Cups", meaning: " emotion、敏感、好奇、新感受" },
+            47: { name: "圣杯骑士", en: "Knight of Cups", meaning: "浪漫、追求、理想主义" },
+            48: { name: "圣杯皇后", en: "Queen of Cups", meaning: "同理心、直觉、滋养、创意" },
+            49: { name: "圣杯国王", en: "King of Cups", meaning: "智慧、情感成熟、导师" },
+            50: { name: "宝剑Ace", en: "Ace of Swords", meaning: " new idea、 clarity、真理、突破" },
+            51: { name: "宝剑二", en: "Two of Swords", meaning: "冲突、选择、僵局、困难决定" },
+            52: { name: "宝剑三", en: "Three of Swords", meaning: " heartbreak、悲伤、创伤、心碎" },
+            53: { name: "宝剑四", en: "Four of Swords", meaning: " rest、恢复、休息、暂缓" },
+            54: { name: "宝剑五", en: "Five of Swords", meaning: " defeat、失败、混乱、撤退" },
+            55: { name: "宝剑六", en: "Six of Swords", meaning: " journey、转移、渐进的 healing" },
+            56: { name: "宝剑七", en: "Seven of Swords", meaning: " insecure、困惑、 self-doubt" },
+            57: { name: "宝剑八", en: "Eight of Swords", meaning: " trapped、限制、困境、束缚" },
+            58: { name: "宝剑九", en: "Nine of Swords", meaning: " fear、噩梦、焦虑、恐惧" },
+            59: { name: "宝剑十", en: "Ten of Swords", meaning: " ending、痛苦结束、释然" },
+            60: { name: "宝剑侍从", en: "Page of Swords", meaning: " new idea、好奇、消息、学徒" },
+            61: { name: "宝剑骑士", en: "Knight of Swords", meaning: "行动、攻击、冲突、快速" },
+            62: { name: "宝剑皇后", en: "Queen of Swords", meaning: "智慧、理性、清晰、真理" },
+            63: { name: "宝剑国王", en: "King of Swords", meaning: "权威、判断、原则、公正" },
+            64: { name: "星币Ace", en: "Ace of Pentacles", meaning: " new venture、财富、机会、物质繁荣" },
+            65: { name: "星币二", en: "Two of Pentacles", meaning: " adaptability、灵活、资源平衡" },
+            66: { name: "星币三", en: "Three of Pentacles", meaning: " teamwork、协作、学习、建设" },
+            67: { name: "星币四", en: "Four of Pentacles", meaning: " security、保守、财富、占有" },
+            68: { name: "星币五", en: "Five of Pentacles", meaning: " struggle、困难、忽视、 hardship" },
+            69: { name: "星币六", en: "Six of Pentacles", meaning: " generosity、分享、给予、 charity" },
+            70: { name: "星币七", en: "Seven of Pentacles", meaning: " patience、评估、努力的结果" },
+            71: { name: "星币八", en: "Eight of Pentacles", meaning: " skill、dedication、 mastery" },
+            72: { name: "星币九", en: "Nine of Pentacles", meaning: " luxury、成果、自立、成就" },
+            73: { name: "星币十", en: "Ten of Pentacles", meaning: " abundance、 legacy、家庭财富" },
+            74: { name: "星币侍从", en: "Page of Pentacles", meaning: " learning、 practical、消息" },
+            75: { name: "星币骑士", en: "Knight of Pentacles", meaning: " arrival、 harvest、可靠" },
+            76: { name: "星币皇后", en: "Queen of Pentacles", meaning: " abundance、 nature、滋养" },
+            77: { name: "星币国王", en: "King of Pentacles", meaning: " wealth、 success、掌控、企业家精神" }
+        };
+
+        const spreads = {
+            3: { name: "三张牌阵", positions: ["过去", "现在", "未来"] },
+            5: { name: "五张牌阵", positions: ["问题核心", "当前阻碍", "现状", "建议", "可能结果"] },
+            7: { name: "七张牌阵", positions: ["表层问题", "潜意识影响", "过往经验", "当前状况", "内在力量", "外部环境", "可能结果"] }
+        };
+
+        // 类型对应关系
+        const categoryMap = {
+            love: { name: "爱情·感情", types: ["爱情", "心理", "通用"] },
+            career: { name: "事业·工作", types: ["事业", "心理", "通用"] },
+            finance: { name: "财富·财运", types: ["事业", "心理", "通用"] },
+            health: { name: "健康·身心", types: ["心理", "通用"] },
+            relationships: { name: "人际关系", types: ["心理", "通用"] },
+            spiritual: { name: "灵性·成长", types: ["心理", "通用"] },
+            general: { name: "泛指", types: ["通用"] }
+        };
+
+        // 箴言数据（从xlsx读取）
+        const mantraData = {
+            "爱情": [
+                { cn: "爱是双向的奔赴。", en: "Love is a two-way street." },
+                { cn: "你首先是你自己。", en: "You are yourself first." },
+                { cn: "好的爱，让你安心。", en: "Good love brings you peace." },
+                { cn: "别在旧地图里找新大陆。", en: "Don't seek new lands on old maps." },
+                { cn: "你的价值，无需他人认证。", en: "Your value needs no validation." },
+                { cn: "先完整，再遇见。", en: "Be whole before you meet." },
+                { cn: "爱你的人，会走向你。", en: "Those who love you will come." },
+                { cn: "你给出的爱，定义了你。", en: "The love you give defines you." },
+                { cn: "爱自己，是终极浪漫。", en: "Self-love is the ultimate romance." },
+                { cn: "花期不同，不必着急。", en: "Different blooms, no rush." },
+                { cn: "你是光，无需借谁的光。", en: "You are the light." }
+            ],
+            "事业": [
+                { cn: "行动胜过千万次占卜。", en: "Action beats a thousand readings." },
+                { cn: "你的路，在脚下展开。", en: "Your path unfolds beneath your feet." },
+                { cn: "答案在行动里，不在等待中。", en: "Answers are in action, not waiting." },
+                { cn: "瓶颈，往往是突破的前奏。", en: "Bottlenecks are often preludes to breakthroughs." },
+                { cn: "天赋是种子，努力是阳光。", en: "Talent is seed, effort is sun." },
+                { cn: "你的选择，塑造未来。", en: "Your choices shape the future." },
+                { cn: "热爱是最好的指南针。", en: "Passion is the best compass." },
+                { cn: "机会偏爱准备好的心灵。", en: "Opportunity favors prepared minds." },
+                { cn: "失败是数据，不是定义。", en: "Failure is data, not definition." },
+                { cn: "你不是在寻找路，你是在铺路。", en: "You are not finding, you are paving." },
+                { cn: "你的时间花在哪，未来就在哪。", en: "Where your time goes, your future follows." },
+                { cn: "扎根越深，枝叶越茂。", en: "Deeper roots, fuller branches." },
+                { cn: "最远的距离，是从想到做。", en: "Farthest distance: thought to action." }
+            ],
+            "心理": [
+                { cn: "情绪是信使，不是主人。", en: "Emotions are messengers, not masters." },
+                { cn: "感受它，然后让它流过你。", en: "Feel it, then let it flow through." },
+                { cn: "你比你想象的更坚韧。", en: "You are stronger than you think." },
+                { cn: "念头只是云朵，你是天空。", en: "Thoughts are clouds, you are the sky." },
+                { cn: "你本自俱足，无需外求。", en: "You are complete within." },
+                { cn: "呼吸，回到当下。", en: "Breathe, return to now." },
+                { cn: "自我关怀，是最深的智慧。", en: "Self-care is deepest wisdom." },
+                { cn: "痛苦需要被看见。", en: "Pain needs to be witnessed." },
+                { cn: "你不等于你的想法。", en: "You are not your thoughts." },
+                { cn: "内在平静，是最大的力量。", en: "Inner peace is greatest power." },
+                { cn: "允许一切发生。", en: "Allow everything to be." }
+            ],
+            "通用": [
+                { cn: "你与答案，本就一体。", en: "You and the answer are one." },
+                { cn: "占卜是唤醒内在的智者。", en: "Divination awakens inner wisdom." },
+                { cn: "命运是心念的投影。", en: "Fate is a projection of mind." },
+                { cn: "所有外求，终将回到内心。", en: "All seeking returns to the heart." },
+                { cn: "你一直在正确的时空里。", en: "You are always in the right time." },
+                { cn: "你的选择，塑造你的实相。", en: "Your choices shape your reality." },
+                { cn: "信任生命之流。", en: "Trust the flow of life." },
+                { cn: "万物皆有周期，你也是。", en: "All things have cycles, including you." },
+                { cn: "最好的指引，是寂静。", en: "Best guidance is silence." },
+                { cn: "你是自己生命的作者。", en: "You are the author of your life." },
+                { cn: "问题本身，就是道路。", en: "The question itself is the path." },
+                { cn: "向内看，那里有星辰大海。", en: "Look within, there are stars and seas." },
+                { cn: "跟随内心的是与否。", en: "Follow your inner yes and no." },
+                { cn: "心静，智慧生。", en: "Still mind, wisdom born." }
+            ]
+        };
+
+        let drawnCards = [];
+        let revealedCount = 0;
+        let isDivinationCancelled = false;
+        let mantraInterval = null;
+
+        function createStars() {
+            const bg = document.getElementById('starryBg');
+            const shootingContainer = document.getElementById('shootingStarsContainer');
+            // 静态星星
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                const size = Math.random() * 2 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                bg.appendChild(star);
+            }
+            // 流星 - 屏幕外生成，左侧1个、上方2个、右侧5个
+            const directions = ['right', 'right', 'right', 'right', 'right', 'top', 'top', 'left'];
+            for (let i = 0; i < 8; i++) {
+                const shootingStar = document.createElement('div');
+                shootingStar.className = 'shooting-star';
+                const direction = directions[i];
+                if (direction === 'top') {
+                    // 从上方落下
+                    shootingStar.style.left = (Math.random() * 70 + 15) + '%';
+                    shootingStar.style.top = '-30px';
+                } else if (direction === 'left') {
+                    // 从左侧落下
+                    shootingStar.style.left = '-120px';
+                    shootingStar.style.top = (Math.random() * 60 + 10) + '%';
+                } else {
+                    // 从右侧落下
+                    shootingStar.style.left = 'calc(100% + 120px)';
+                    shootingStar.style.top = (Math.random() * 70 + 5) + '%';
+                }
+                shootingStar.style.animationDelay = (Math.random() * 5 + i * 0.6) + 's';
+                shootingContainer.appendChild(shootingStar);
+            }
+        }
+
+        createStars();
+
+        // 随机获取箴言
+        function getRandomMantras(types, count) {
+            let allMantras = [];
+            types.forEach(type => {
+                if (mantraData[type]) {
+                    allMantras = allMantras.concat(mantraData[type]);
+                }
+            });
+            // 随机打乱并选择
+            const shuffled = allMantras.sort(() => Math.random() - 0.5);
+            return shuffled.slice(0, count);
+        }
+
+        // 开始占卜动画
+        function startDivinationAnimation() {
+            console.log('startDivinationAnimation called');
+            const category = document.getElementById('category').value;
+            const types = categoryMap[category].types;
+
+            isDivinationCancelled = false;
+            const overlay = document.getElementById('divinationOverlay');
+            const mantraText = document.getElementById('mantraText');
+            const mantraCn = mantraText.querySelector('.chinese');
+            const mantraEn = mantraText.querySelector('.english');
+
+            overlay.classList.add('active');
+
+            // 获取3条箴言
+            const mantras = getRandomMantras(types, 3);
+            console.log('Mantras:', mantras);
+            let currentIndex = 0;
+
+            // 每句话显示1秒
+            const mantraDuration = 1500;
+
+            function showNextMantra() {
+                console.log('showNextMantra, index:', currentIndex);
+                if (isDivinationCancelled) return;
+
+                // 先淡出当前文字
+                mantraText.classList.remove('show');
+
+                // 等待淡出动画完成后显示下一句
+                setTimeout(() => {
+                    if (isDivinationCancelled) return;
+
+                    if (currentIndex < mantras.length) {
+                        // 显示新句子
+                        mantraCn.textContent = mantras[currentIndex].cn;
+                        mantraEn.textContent = mantras[currentIndex].en;
+                        mantraText.classList.add('show');
+                        currentIndex++;
+
+                        // 1秒后显示下一句
+                        setTimeout(showNextMantra, mantraDuration);
+                    } else {
+                        // 句子显示完马上显示结果
+                        if (!isDivinationCancelled) {
+                            overlay.classList.remove('active');
+                            showFinalResult();
+                        }
+                    }
+                }, 300);
+            }
+
+            // 开始显示第一句
+            setTimeout(() => {
+                if (isDivinationCancelled) return;
+                mantraCn.textContent = mantras[0].cn;
+                mantraEn.textContent = mantras[0].en;
+                mantraText.classList.add('show');
+                currentIndex = 1;
+                // 1秒后显示下一句
+                setTimeout(showNextMantra, mantraDuration);
+            }, 200);
+        }
+
+        // 取消占卜
+        function cancelDivination() {
+            isDivinationCancelled = true;
+            document.getElementById('divinationOverlay').classList.remove('active');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('enableAnimation').disabled = false;
+
+            // 清理之前的卡牌
+            const spreadingArea = document.getElementById('spreadingArea');
+            spreadingArea.innerHTML = '';
+            spreadingArea.style.display = 'none';
+            revealedCount = 0;
+        }
+
+        // 显示最终结果
+        function showFinalResult() {
+            console.log('showFinalResult called');
+            const spreadType = parseInt(document.getElementById('spread').value);
+            const question = document.getElementById('question').value.trim();
+
+            // 显示 spreadingArea
+            const spreadingArea = document.getElementById('spreadingArea');
+            spreadingArea.style.display = 'flex';
+            spreadingArea.classList.add('active');
+
+            // 显示加载中
+            document.getElementById('loading').classList.add('show');
+
+            setTimeout(() => {
+                console.log('Drawing cards...');
+                drawnCards = drawCards(spreadType);
+                displayCards(drawnCards, spreadType);
+                document.getElementById('loading').classList.remove('show');
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('enableAnimation').disabled = false;
+                document.getElementById('revealBtn').style.display = 'flex';
+                document.getElementById('revealBtn').disabled = false;
+
+                console.log('Scrolling to spreadingArea');
+                // 滚动到占卜结果位置
+                spreadingArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 500);
+        }
+
+        function startDivination() {
+            const question = document.getElementById('question').value.trim();
+            const spreadType = parseInt(document.getElementById('spread').value);
+            const btn = document.getElementById('startBtn');
+            const enableAnimation = document.getElementById('enableAnimation').checked;
+
+            if (!question) {
+                alert('请先默念您的问题');
+                return;
+            }
+
+            revealedCount = 0;
+            btn.disabled = true;
+            document.getElementById('enableAnimation').disabled = true;
+            document.getElementById('result').classList.remove('show');
+
+            if (enableAnimation) {
+                // 启用动画模式
+                startDivinationAnimation();
+            } else {
+                // 跳过动画
+                showFinalResult();
+            }
+        }
+
+        function drawCards(count) {
+            const cards = [];
+            const available = Array.from({ length: 78 }, (_, i) => i);
+
+            for (let i = 0; i < count; i++) {
+                const randomIndex = Math.floor(Math.random() * available.length);
+                const cardIndex = available.splice(randomIndex, 1)[0];
+                const isReversed = Math.random() > 0.5;
+                cards.push({ index: cardIndex, reversed: isReversed });
+            }
+            return cards;
+        }
+
+        function displayCards(cards, spreadType) {
+            const area = document.getElementById('spreadingArea');
+            area.innerHTML = '';
+            const spread = spreads[spreadType];
+
+            const spreadLabel = document.createElement('div');
+            spreadLabel.className = 'spread-name';
+            spreadLabel.textContent = spread.name;
+            area.appendChild(spreadLabel);
+
+            if (spreadType === 7) {
+                // 7张牌：3-3-1布局
+                const row1 = document.createElement('div');
+                row1.className = 'card-row';
+                for (let i = 0; i < 3; i++) {
+                    const slot = createCardSlot(cards[i], i, spread.positions[i]);
+                    row1.appendChild(slot);
+                }
+                area.appendChild(row1);
+
+                const row2 = document.createElement('div');
+                row2.className = 'card-row';
+                for (let i = 3; i < 6; i++) {
+                    const slot = createCardSlot(cards[i], i, spread.positions[i]);
+                    row2.appendChild(slot);
+                }
+                area.appendChild(row2);
+
+                const row3 = document.createElement('div');
+                row3.className = 'card-row';
+                const slot = createCardSlot(cards[6], 6, spread.positions[6]);
+                row3.appendChild(slot);
+                area.appendChild(row3);
+            } else if (spreadType === 5) {
+                const row1 = document.createElement('div');
+                row1.className = 'card-row';
+                for (let i = 0; i < 3; i++) {
+                    const slot = createCardSlot(cards[i], i, spread.positions[i]);
+                    row1.appendChild(slot);
+                }
+                area.appendChild(row1);
+
+                const row2 = document.createElement('div');
+                row2.className = 'card-row';
+                for (let i = 3; i < 5; i++) {
+                    const slot = createCardSlot(cards[i], i, spread.positions[i]);
+                    row2.appendChild(slot);
+                }
+                area.appendChild(row2);
+            } else {
+                const row1 = document.createElement('div');
+                row1.className = 'card-row';
+                cards.forEach((card, i) => {
+                    const slot = createCardSlot(card, i, spread.positions[i]);
+                    row1.appendChild(slot);
+                });
+                area.appendChild(row1);
+            }
+        }
+
+        function createCardSlot(card, index, positionLabel) {
+            const slot = document.createElement('div');
+            slot.className = 'card-slot';
+            slot.id = `slot-${index}`;
+            slot.onclick = () => revealCard(index);
+            slot.style.opacity = '0';
+
+            const cardBack = document.createElement('div');
+            cardBack.className = 'card-back';
+
+            const cardImg = document.createElement('img');
+            cardImg.className = 'card';
+            cardImg.src = `tarot-cards/${card.index}.jpg`;
+            cardImg.alt = `${tarotData[card.index].en} (${tarotData[card.index].name})`;
+
+            const label = document.createElement('span');
+            label.className = 'slot-label';
+            label.innerHTML = `<strong>${positionLabel}</strong>`;
+
+            slot.appendChild(cardBack);
+            slot.appendChild(cardImg);
+            slot.appendChild(label);
+
+            setTimeout(() => {
+                slot.classList.add('drawing');
+                slot.style.opacity = '1';
+            }, index * 200);
+
+            return slot;
+        }
+
+        function revealCard(index) {
+            const slot = document.getElementById(`slot-${index}`);
+            if (slot && !slot.classList.contains('revealed')) {
+                slot.classList.add('revealed');
+                if (drawnCards[index].reversed) {
+                    slot.classList.add('reversed');
+                }
+                revealedCount++;
+
+                if (revealedCount === drawnCards.length) {
+                    setTimeout(() => {
+                        const question = document.getElementById('question').value.trim();
+                        const spreadType = parseInt(document.getElementById('spread').value);
+                        showResult(spreadType, question);
+                    }, 600);
+                }
+            }
+        }
+
+        function revealAll() {
+            // 先统计已经翻开的牌
+            drawnCards.forEach((_, i) => {
+                const slot = document.getElementById(`slot-${i}`);
+                if (slot && slot.classList.contains('revealed')) {
+                    revealedCount++;
+                }
+            });
+
+            // 翻开剩余的牌
+            drawnCards.forEach((_, i) => {
+                const slot = document.getElementById(`slot-${i}`);
+                if (slot && !slot.classList.contains('revealed')) {
+                    setTimeout(() => revealCard(i), i * 100);
+                }
+            });
+        }
+
+        function showResult(spreadType, question) {
+            const now = new Date();
+            const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const spread = spreads[spreadType];
+            const category = document.getElementById('category').value;
+
+            const record = {
+                time: timeStr,
+                category: categoryMap[category].name,
+                spread: spread.name,
+                question: question,
+                positions: spread.positions,
+                cards: drawnCards.map(card => ({
+                    index: card.index,
+                    name: tarotData[card.index].name,
+                    enName: tarotData[card.index].en,
+                    meaning: tarotData[card.index].meaning,
+                    reversed: card.reversed
+                }))
+            };
+            saveHistory(record);
+
+            document.getElementById('resultMeta').textContent = timeStr;
+
+            const info = document.getElementById('resultInfo');
+            info.innerHTML = `
+                <p><strong>方向：</strong>${categoryMap[category].name}</p>
+                <p><strong>牌阵：</strong>${spread.name}</p>
+                ${question ? `<p><strong>问题：</strong>${question}</p>` : ''}
+            `;
+
+            const resultCards = document.getElementById('resultCards');
+            resultCards.innerHTML = '';
+
+            // 辅助函数：格式化卡片名称 (英文 + 中文)
+            function formatCardName(card) {
+                return `${tarotData[card.index].en} (${tarotData[card.index].name})`;
+            }
+
+            if (spreadType === 7) {
+                // 7张牌：2-2-2-1布局
+                const row1 = document.createElement('div');
+                row1.className = 'result-cards-row';
+                for (let i = 0; i < 2; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row1.appendChild(div);
+                }
+                resultCards.appendChild(row1);
+
+                const row2 = document.createElement('div');
+                row2.className = 'result-cards-row';
+                for (let i = 2; i < 4; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row2.appendChild(div);
+                }
+                resultCards.appendChild(row2);
+
+                const row3 = document.createElement('div');
+                row3.className = 'result-cards-row';
+                for (let i = 4; i < 6; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row3.appendChild(div);
+                }
+                resultCards.appendChild(row3);
+
+                const row4 = document.createElement('div');
+                row4.className = 'result-cards-row';
+                const cardData = tarotData[drawnCards[6].index];
+                const div = document.createElement('div');
+                div.className = 'result-card' + (drawnCards[6].reversed ? ' reversed' : '');
+                div.innerHTML = `
+                    <img src="tarot-cards/${drawnCards[6].index}.jpg" alt="${cardData.en}">
+                    <div class="result-card-name">${cardData.en}</div>
+                    <div class="result-card-name-cn">${cardData.name}</div>
+                    <div class="result-card-pos">${drawnCards[6].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                    <div class="result-card-position">${spread.positions[6]}</div>
+                `;
+                row4.appendChild(div);
+                resultCards.appendChild(row4);
+            } else if (spreadType === 5) {
+                // 5张牌：2-2-1布局
+                const row1 = document.createElement('div');
+                row1.className = 'result-cards-row';
+                for (let i = 0; i < 2; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row1.appendChild(div);
+                }
+                resultCards.appendChild(row1);
+
+                const row2 = document.createElement('div');
+                row2.className = 'result-cards-row';
+                for (let i = 2; i < 4; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row2.appendChild(div);
+                }
+                resultCards.appendChild(row2);
+
+                const row3 = document.createElement('div');
+                row3.className = 'result-cards-row';
+                const cardData = tarotData[drawnCards[4].index];
+                const div = document.createElement('div');
+                div.className = 'result-card' + (drawnCards[4].reversed ? ' reversed' : '');
+                div.innerHTML = `
+                    <img src="tarot-cards/${drawnCards[4].index}.jpg" alt="${cardData.en}">
+                    <div class="result-card-name">${cardData.en}</div>
+                    <div class="result-card-name-cn">${cardData.name}</div>
+                    <div class="result-card-pos">${drawnCards[4].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                    <div class="result-card-position">${spread.positions[4]}</div>
+                `;
+                row3.appendChild(div);
+                resultCards.appendChild(row3);
+            } else {
+                // 3张牌：2-1布局
+                const row1 = document.createElement('div');
+                row1.className = 'result-cards-row';
+                for (let i = 0; i < 2; i++) {
+                    const cardData = tarotData[drawnCards[i].index];
+                    const div = document.createElement('div');
+                    div.className = 'result-card' + (drawnCards[i].reversed ? ' reversed' : '');
+                    div.innerHTML = `
+                        <img src="tarot-cards/${drawnCards[i].index}.jpg" alt="${cardData.en}">
+                        <div class="result-card-name">${cardData.en}</div>
+                        <div class="result-card-name-cn">${cardData.name}</div>
+                        <div class="result-card-pos">${drawnCards[i].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                        <div class="result-card-position">${spread.positions[i]}</div>
+                    `;
+                    row1.appendChild(div);
+                }
+                resultCards.appendChild(row1);
+
+                const row2 = document.createElement('div');
+                row2.className = 'result-cards-row';
+                const cardData = tarotData[drawnCards[2].index];
+                const div = document.createElement('div');
+                div.className = 'result-card' + (drawnCards[2].reversed ? ' reversed' : '');
+                div.innerHTML = `
+                    <img src="tarot-cards/${drawnCards[2].index}.jpg" alt="${cardData.en}">
+                    <div class="result-card-name">${cardData.en}</div>
+                    <div class="result-card-name-cn">${cardData.name}</div>
+                    <div class="result-card-pos">${drawnCards[2].reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                    <div class="result-card-position">${spread.positions[2]}</div>
+                `;
+                row2.appendChild(div);
+                resultCards.appendChild(row2);
+            }
+
+            let interpretation = `<h3>✦ 牌阵解读 ✦</h3>`;
+
+            drawnCards.forEach((card, i) => {
+                const cardData = tarotData[card.index];
+                interpretation += `
+                    <div class="card-reading">
+                        <h4>【${spread.positions[i]}】 ${cardData.en} (${cardData.name}) ${card.reversed ? '(逆位)' : '(正位)'}</h4>
+                        <p><strong>含义：</strong>${cardData.meaning}</p>
+                    </div>
+                `;
+            });
+
+            interpretation += `
+                <div class="summary">
+                    <p>愿星界指引你。</p>
+                </div>
+            `;
+
+            document.getElementById('interpretation').innerHTML = interpretation;
+            document.getElementById('result').classList.add('show');
+            document.getElementById('revealBtn').style.display = 'none';
+            document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function copyResult() {
+            const spreadType = parseInt(document.getElementById('spread').value);
+            const spread = spreads[spreadType];
+            const question = document.getElementById('question').value.trim();
+            const category = document.getElementById('category').value;
+
+            let text = `【Astral Tarot 占卜结果】\n`;
+            text += `${categoryMap[category].name} | ${spread.name}\n`;
+            if (question) text += `问题：${question}\n\n`;
+
+            drawnCards.forEach((card, i) => {
+                const cardData = tarotData[card.index];
+                const orientation = card.reversed ? '逆位' : '正位';
+                text += `${spread.positions[i]} — ${cardData.name} (${orientation})\n`;
+                text += `含义：${cardData.meaning}\n\n`;
+            });
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('已复制到剪贴板');
+            });
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMessage = toast.querySelector('.toast-message');
+            toastMessage.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        function resetAll() {
+            const area = document.getElementById('spreadingArea');
+            area.innerHTML = '';
+            area.classList.remove('active');
+            area.style.display = 'none';
+
+            const result = document.getElementById('result');
+            result.classList.remove('show');
+            document.getElementById('resultCards').innerHTML = '';
+            document.getElementById('interpretation').innerHTML = '';
+
+            document.getElementById('question').value = '';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('revealBtn').style.display = 'none';
+            document.getElementById('enableAnimation').disabled = false;
+            drawnCards = [];
+            revealedCount = 0;
+        }
+
+        // 历史记录
+        const MAX_HISTORY = 200;
+
+        function getHistory() {
+            const history = localStorage.getItem('astralTarotHistory');
+            return history ? JSON.parse(history) : [];
+        }
+
+        function saveHistory(record) {
+            let history = getHistory();
+            history.unshift(record);
+            if (history.length > MAX_HISTORY) {
+                history = history.slice(0, MAX_HISTORY);
+            }
+            localStorage.setItem('astralTarotHistory', JSON.stringify(history));
+            updateHistoryBadge();
+        }
+
+        function updateHistoryBadge() {
+            // Badge removed, function kept for compatibility
+        }
+
+        function toggleHistory() {
+            const panel = document.getElementById('historyPanel');
+            const overlay = document.getElementById('historyOverlay');
+            panel.classList.toggle('open');
+            overlay.classList.toggle('show');
+
+            if (panel.classList.contains('open')) {
+                renderHistory();
+            }
+        }
+
+        function renderHistory() {
+            const history = getHistory();
+            const list = document.getElementById('historyList');
+
+            if (history.length === 0) {
+                list.innerHTML = `
+                    <div class="history-empty">
+                        <div class="icon">✧</div>
+                        <p>暂无记录</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = history.map((item, index) => `
+                <div class="history-item" data-index="${index}">
+                    <div class="history-time">${item.time}</div>
+                    <span class="history-category">${item.category}</span>
+                    <div class="history-question">${item.question || '未记录问题'}</div>
+                    <div class="history-cards">
+                        ${item.cards.slice(0, 7).map(card => `
+                            <img class="history-card-thumb" src="tarot-cards/${card.index}.jpg" alt="${card.name}">
+                        `).join('')}
+                    </div>
+                    <button class="history-delete-btn" data-delete-index="${index}">✕</button>
+                </div>
+            `).join('');
+
+            // 使用事件委托绑定点击事件
+            list.onclick = function(e) {
+                const item = e.target.closest('.history-item');
+                const deleteBtn = e.target.closest('.history-delete-btn');
+
+                if (deleteBtn) {
+                    e.stopPropagation();
+                    const index = parseInt(deleteBtn.dataset.deleteIndex);
+                    deleteHistoryItem(index);
+                } else if (item) {
+                    const index = parseInt(item.dataset.index);
+                    viewHistoryDetail(index);
+                }
+            };
+        }
+
+        let currentHistoryIndex = null;
+        let currentHistoryText = '';
+
+        function viewHistoryDetail(index) {
+            const history = getHistory();
+            const item = history[index];
+            currentHistoryIndex = index;
+
+            // 构建详情文本
+            currentHistoryText = `【Astral Tarot 历史记录】\n\n`;
+            currentHistoryText += `时间：${item.time}\n`;
+            currentHistoryText += `类型：${item.category}\n`;
+            currentHistoryText += `牌阵：${item.spread}\n`;
+            if (item.question) currentHistoryText += `问题：${item.question}\n\n`;
+
+            item.cards.forEach((card, i) => {
+                currentHistoryText += `${item.positions[i]} - ${card.enName} (${card.name}) ${card.reversed ? '(逆位)' : '(正位)'}\n`;
+                currentHistoryText += `含义：${card.meaning}\n\n`;
+            });
+
+            // 构建弹窗内容
+            const content = document.getElementById('historyDetailContent');
+            content.innerHTML = `
+                <p><strong>时间：</strong>${item.time}</p>
+                <p><strong>类型：</strong>${item.category}</p>
+                <p><strong>牌阵：</strong>${item.spread}</p>
+                ${item.question ? `<p><strong>问题：</strong>${item.question}</p>` : ''}
+                <div style="margin-top: 15px;">
+                    ${item.cards.map((card, i) => `
+                        <div class="history-detail-card">
+                            <div class="history-detail-card-pos">${item.positions[i]}</div>
+                            <div class="history-detail-card-name">${card.enName}</div>
+                            <div class="history-detail-card-name-cn">${card.name}</div>
+                            <div class="history-detail-card-pos">${card.reversed ? '逆位 ⇵' : '正位 ↑'}</div>
+                            <div class="history-detail-card-meaning">${card.meaning}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            // 显示弹窗
+            document.getElementById('historyDetailOverlay').classList.add('show');
+        }
+
+        function closeHistoryDetail() {
+            document.getElementById('historyDetailOverlay').classList.remove('show');
+            currentHistoryIndex = null;
+        }
+
+        function copyHistoryDetail() {
+            navigator.clipboard.writeText(currentHistoryText).then(() => {
+                showToast('已复制到剪贴板');
+            });
+        }
+
+        let confirmCallback = null;
+
+        function showConfirm(message, onConfirm) {
+            document.getElementById('confirmMessage').textContent = message;
+            document.getElementById('confirmOverlay').classList.add('show');
+            confirmCallback = onConfirm;
+        }
+
+        function hideConfirm() {
+            document.getElementById('confirmOverlay').classList.remove('show');
+            confirmCallback = null;
+        }
+
+        // 删除单条历史记录
+        function deleteHistoryItem(index) {
+            showConfirm('确定要删除这条记录吗？', function() {
+                hideConfirm();
+                let history = getHistory();
+                history.splice(index, 1);
+                localStorage.setItem('astralTarotHistory', JSON.stringify(history));
+                updateHistoryBadge();
+                renderHistory();
+            });
+        }
+
+        // 清空全部历史记录
+        function clearAllHistory() {
+            showConfirm('确定要清空所有历史记录吗？此操作不可恢复。', function() {
+                hideConfirm();
+                localStorage.removeItem('astralTarotHistory');
+                updateHistoryBadge();
+                renderHistory();
+            });
+        }
+
+        updateHistoryBadge();
+
+        // 按钮事件绑定
+        const startBtn = document.getElementById('startBtn');
+        if (startBtn) {
+            startBtn.addEventListener('click', function() {
+                console.log('开始占卜按钮点击');
+                startDivination();
+            });
+        } else {
+            console.error('找不到开始占卜按钮');
+        }
+
+        const revealBtn = document.getElementById('revealBtn');
+        if (revealBtn) {
+            revealBtn.addEventListener('click', revealAll);
+        }
+
+        const resetBtn = document.getElementById('resetBtn');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', resetAll);
+        }
+
+        const cancelBtn = document.getElementById('cancelBtn');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', cancelDivination);
+        }
+
+        const copyResultBtn = document.getElementById('copyResultBtn');
+        if (copyResultBtn) {
+            copyResultBtn.addEventListener('click', copyResult);
+        }
+
+        const newDivinationBtn = document.getElementById('newDivinationBtn');
+        if (newDivinationBtn) {
+            newDivinationBtn.addEventListener('click', resetAll);
+        }
+
+        const historyToggleBtn = document.getElementById('historyToggleBtn');
+        if (historyToggleBtn) {
+            historyToggleBtn.addEventListener('click', toggleHistory);
+        }
+
+        const historyOverlay = document.getElementById('historyOverlay');
+        if (historyOverlay) {
+            historyOverlay.addEventListener('click', toggleHistory);
+        }
+
+        // 确认对话框事件
+        const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+        if (confirmCancelBtn) {
+            confirmCancelBtn.addEventListener('click', hideConfirm);
+        }
+
+        const confirmOkBtn = document.getElementById('confirmOkBtn');
+        if (confirmOkBtn) {
+            confirmOkBtn.addEventListener('click', function() {
+                if (confirmCallback) confirmCallback();
+            });
+        }
+
+        const confirmOverlay = document.getElementById('confirmOverlay');
+        if (confirmOverlay) {
+            confirmOverlay.addEventListener('click', function(e) {
+                if (e.target === confirmOverlay) {
+                    hideConfirm();
+                }
+            });
+        }
+
+        // 关于弹窗事件
+        const aboutLink = document.getElementById('aboutLink');
+        if (aboutLink) {
+            aboutLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('aboutOverlay').classList.add('show');
+            });
+        }
+
+        const closeAboutBtn = document.getElementById('closeAbout');
+        if (closeAboutBtn) {
+            closeAboutBtn.addEventListener('click', function() {
+                document.getElementById('aboutOverlay').classList.remove('show');
+            });
+        }
+
+        const aboutOverlay = document.getElementById('aboutOverlay');
+        if (aboutOverlay) {
+            aboutOverlay.addEventListener('click', function(e) {
+                if (e.target === aboutOverlay) {
+                    aboutOverlay.classList.remove('show');
+                }
+            });
+        }
+
+        // 历史详情弹窗事件
+        const closeHistoryDetailBtn = document.getElementById('closeHistoryDetail');
+        if (closeHistoryDetailBtn) {
+            closeHistoryDetailBtn.addEventListener('click', closeHistoryDetail);
+        }
+
+        const historyDetailOverlay = document.getElementById('historyDetailOverlay');
+        if (historyDetailOverlay) {
+            historyDetailOverlay.addEventListener('click', function(e) {
+                if (e.target === historyDetailOverlay) {
+                    closeHistoryDetail();
+                }
+            });
+        }
+
+        const detailCopyBtn = document.getElementById('detailCopyBtn');
+        if (detailCopyBtn) {
+            detailCopyBtn.addEventListener('click', copyHistoryDetail);
+        }
+
+        const detailConfirmBtn = document.getElementById('detailConfirmBtn');
+        if (detailConfirmBtn) {
+            detailConfirmBtn.addEventListener('click', closeHistoryDetail);
+        }
+
+        const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+        if (closeHistoryBtn) {
+            closeHistoryBtn.addEventListener('click', toggleHistory);
+        }
+
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        if (clearHistoryBtn) {
+            clearHistoryBtn.addEventListener('click', clearAllHistory);
+        }
+
+        if ('serviceWorker' in navigator) {
+            try {
+                navigator.serviceWorker.register('sw.js');
+            } catch (e) {
+                console.log('ServiceWorker registration skipped:', e.message);
+            }
+        }
+
+        console.log('All event listeners bound successfully');
+    </script>
+</body>
+</html>
